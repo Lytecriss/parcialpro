@@ -1,0 +1,28 @@
+# Entorno virtual
+venv/
+.venv/
+
+# Caché de Python
+_pycache_/
+*.pyc
+*.pyo
+*.pyd
+
+# Variables de entorno
+.env
+.env.local
+
+# Editores e IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db
+
+# Distribución y empaquetado
+dist/
+build/
+*.egg-info/
