@@ -1,4 +1,3 @@
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from country_api import CountryAPI
 from country import Country
 
@@ -25,32 +24,7 @@ NAMES = ["CRISTHIAN", "ESMEYDA"]
 
 
 # ---------------------------------------------------------------------------
-# Consulta concurrente
-# ---------------------------------------------------------------------------
-
-def fetch_concurrently(api: CountryAPI, names: list[str]) -> list[Country]:
-    """Consulta múltiples países en paralelo con ThreadPoolExecutor."""
-    results: list[Country] = []
-    errors:  list[str]     = []
-
-    with ThreadPoolExecutor(max_workers=min(8, len(names))) as executor:
-        future_to_name = {executor.submit(api.by_name, n): n for n in names}
-        for future in as_completed(future_to_name):
-            name = future_to_name[future]
-            try:
-                results.append(future.result())
-                print(f"  ✔  {name} consultado.")
-            except Exception as exc:
-                errors.append(name)
-                print(f"  ✘  '{name}' falló: {exc}")
-
-    if errors:
-        print(f"\n  No obtenidos: {', '.join(errors)}")
-    return results
-
-
-# ---------------------------------------------------------------------------
-# Sección 1 — Países de CRISTHIAN + ESMEYDA (ordenados 3 formas)
+# Sección 1 — Países de CRISTHIAN + ESMEYDA
 # ---------------------------------------------------------------------------
 
 def build_names_countries() -> list[str]:
@@ -83,7 +57,6 @@ def section_names(api: CountryAPI) -> None:
     print("  SECCIÓN 1 — Países de CRISTHIAN + ESMEYDA")
     print("═" * 62)
 
-    # Mostrar asignación letra → país
     letras = list(dict.fromkeys(l for n in NAMES for l in n.upper()))
     print("\n  Asignación letra → país:")
     for l in letras:
@@ -91,7 +64,7 @@ def section_names(api: CountryAPI) -> None:
 
     nombres = build_names_countries()
     print(f"\n  Consultando {len(nombres)} países concurrentemente...\n")
-    countries = fetch_concurrently(api, nombres)
+    countries = api.by_names_concurrente(nombres)
 
     if not countries:
         print("  No se obtuvieron países.")
@@ -101,36 +74,35 @@ def section_names(api: CountryAPI) -> None:
     print_ranking("Por ÁREA (km²)", countries, lambda c: c.area)
     print_ranking("Por DENSIDAD",   countries, lambda c: c.density())
 
-
-# ---------------------------------------------------------------------------
-# Sección 2 — Comparación exacta del ejemplo del profe
-# ---------------------------------------------------------------------------
-
-def section_comparison(api: CountryAPI) -> None:
-    print("\n" + "═" * 62)
-    print("  SECCIÓN 2 — Comparación: Spain, Denmark, Uzbekistan")
-    print("═" * 62 + "\n")
-
-    # Así lo muestra el profe en la diapositiva 26:
-    espana = api.by_name("spain")
-    din    = api.by_name("denmark")
-    uzb    = api.by_name("uzbekistan")
-
-    espana.comparar([din, uzb])
+    # Top 3 al final de la sección
+    print_top3(countries)
 
 
 # ---------------------------------------------------------------------------
-# Punto de entrada
+# Top 3 por cada criterio
 # ---------------------------------------------------------------------------
+
+def print_top3(countries: list[Country]) -> None:
+    """Muestra los 3 primeros países por población, área y densidad."""
+    sep = "─" * 52
+    print(f"\n  🏆 TOP 3 POR CRITERIO")
+    print(f"  {sep}")
+
+    for titulo, key in [
+        ("Población",  lambda c: c.poblacion),
+        ("Área (km²)", lambda c: c.area),
+        ("Densidad",   lambda c: c.density()),
+    ]:
+        top = sorted(countries, key=key, reverse=True)[:3]
+        print(f"\n  🔹 {titulo}:")
+        for i, c in enumerate(top, 1):
+            print(f"    {i}. {c.nombre:<20} {key(c):>20,.2f}")
+
+    print(f"  {sep}")
 
 def main() -> None:
-    print("\n" + "═" * 62)
-    print("Programación Avanzada")
-    print("═" * 62)
-
     api = CountryAPI()
     section_names(api)
-    section_comparison(api)
 
     print("\n" + "═" * 62)
     print("  ✅  Programa finalizado.")

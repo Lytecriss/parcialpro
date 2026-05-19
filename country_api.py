@@ -1,5 +1,7 @@
-import requests
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from requests.exceptions import HTTPError, ConnectionError, Timeout
+import requests
 from country import Country
 
 
@@ -14,8 +16,7 @@ class CountryAPI:
 
     def _get(self, url: str) -> list[dict]:
         """
-        Método interno que ejecuta el GET y maneja todos los errores.
-        El main nunca ve requests ni excepciones HTTP.
+        Ejecuta el GET y maneja todos los errores.
 
         Args:
             url (str): URL completa a consultar.
@@ -51,7 +52,37 @@ class CountryAPI:
         """
         url  = f"{self.base_url}/name/{name}"
         data = self._get(url)
-        return Country(data[0])   # primer resultado
+        return Country(data[0])
+
+    def by_names_concurrente(self, nombres: list) -> list[Country]:
+        """
+        Consulta múltiples países en paralelo usando ThreadPoolExecutor.
+
+        Args:
+            nombres (list): Lista de nombres de países a consultar.
+
+        Returns:
+            list[Country]: Lista de países obtenidos correctamente.
+        """
+        resultados = []
+        inicio = time.time()
+
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            futuros = {pool.submit(self.by_name, n): n for n in nombres}
+            for f in as_completed(futuros):
+                nombre = futuros[f]
+                try:
+                    pais = f.result()
+                    if pais:
+                        resultados.append(pais)
+                        print(f"  ✔  {nombre} consultado.")
+                except Exception as exc:
+                    print(f"  ✘  '{nombre}' falló: {exc}")
+
+        fin = time.time()
+        print(f"Tiempo con concurrencia: {fin - inicio:.2f}s")
+
+        return resultados
 
     def by_region(self, region: str) -> list[Country]:
         """
